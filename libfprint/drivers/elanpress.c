@@ -322,6 +322,14 @@ capture_run_state (FpiSsm *ssm, FpDevice *dev)
   ElanpressTouchStats stats = { 0, 0 };
   gboolean has_touch;
 
+  if (g_cancellable_is_cancelled (fpi_device_get_cancellable (dev)))
+    {
+      fpi_ssm_mark_failed (ssm, g_error_new_literal (G_IO_ERROR,
+                                                     G_IO_ERROR_CANCELLED,
+                                                     "Operation was cancelled"));
+      return;
+    }
+
   switch (fpi_ssm_get_cur_state (ssm))
     {
     case CAPTURE_LED_ON:
