@@ -48,7 +48,6 @@ static const FpIdEntry allowlist_id_table[] = {
   { .vid = 0x04f3, .pid = 0x0c7c },
   { .vid = 0x04f3, .pid = 0x0c7f },
   { .vid = 0x04f3, .pid = 0x0c80 },
-  { .vid = 0x04f3, .pid = 0x0c85 },
   { .vid = 0x04f3, .pid = 0x0c90 },
   { .vid = 0x04f3, .pid = 0x2706 },
   { .vid = 0x04f3, .pid = 0x3032 },

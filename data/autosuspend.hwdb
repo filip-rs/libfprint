@@ -145,10 +145,6 @@ usb:v04F3p0C33*
 usb:v04F3p0C3D*
 usb:v04F3p0C42*
 usb:v04F3p0C4B*
-usb:v04F3p0C4D*
-usb:v04F3p0C4F*
-usb:v04F3p0C63*
-usb:v04F3p0C6E*
 usb:v04F3p0C58*
  ID_AUTOSUSPEND=1
  ID_PERSIST=0
@@ -168,6 +164,15 @@ usb:v04F3p0CA3*
 usb:v04F3p0CA7*
 usb:v04F3p0CA8*
 usb:v04F3p0CB0*
+ ID_AUTOSUSPEND=1
+ ID_PERSIST=0
+
+# Supported by libfprint driver elanpress
+usb:v04F3p0C85*
+usb:v04F3p0C6E*
+usb:v04F3p0C4F*
+usb:v04F3p0C63*
+usb:v04F3p0C4D*
  ID_AUTOSUSPEND=1
  ID_PERSIST=0
 
@@ -368,7 +373,6 @@ usb:v04F3p0C77*
 usb:v04F3p0C7C*
 usb:v04F3p0C7F*
 usb:v04F3p0C80*
-usb:v04F3p0C85*
 usb:v04F3p0C90*
 usb:v04F3p2706*
 usb:v04F3p3032*

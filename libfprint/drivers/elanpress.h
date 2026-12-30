@@ -116,7 +116,15 @@
 G_DECLARE_FINAL_TYPE (FpiDeviceElanPress, fpi_device_elanpress, FPI,
                       DEVICE_ELANPRESS, FpDevice);
 
+/* The 0c85 can stall during repeated frame reads. */
+#define ELANPRESS_0C85_PID 0x0c85
+#define ELANPRESS_0C85_IDLE_MS 100
+#define ELANPRESS_0C85_RELEASE_MS 1000
+#define ELANPRESS_0C85_CLEAR_FRAMES 2
+#define ELANPRESS_0C85_ENROLL_STAGES 4
+
 static const FpIdEntry elanpress_id_table[] = {
+  {.vid = ELANPRESS_VEND_ID, .pid = ELANPRESS_0C85_PID, }, /* Acer Aspire A15-41M */
   {.vid = ELANPRESS_VEND_ID, .pid = 0x0c6e, }, /* 04f3:0c6e Rog Flow x13 etc. */
   {.vid = ELANPRESS_VEND_ID, .pid = 0x0c4f, }, /* 04f3:0c4f Acer Aspire A515-45 */
   {.vid = ELANPRESS_VEND_ID, .pid = 0x0c63, }, /* 04f3:0c63 */
