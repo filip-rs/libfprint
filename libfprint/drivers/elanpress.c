@@ -321,6 +321,8 @@ capture_run_state (FpiSsm *ssm, FpDevice *dev)
   gsize frame_bytes = elanpress_frame_size (self) * 2;
   ElanpressTouchStats stats = { 0, 0 };
   gboolean has_touch;
+  gboolean is_0c85 = g_usb_device_get_pid (fpi_device_get_usb_device (dev)) == ELANPRESS_0C85_PID;
+  guint idle_ms = is_0c85 ? ELANPRESS_0C85_IDLE_MS : ELANPRESS_IDLE_POLL_INTERVAL_MS;
 
   if (g_cancellable_is_cancelled (fpi_device_get_cancellable (dev)))
     {
@@ -333,6 +335,17 @@ capture_run_state (FpiSsm *ssm, FpDevice *dev)
   switch (fpi_ssm_get_cur_state (ssm))
     {
     case CAPTURE_LED_ON:
+      /* The 0c85 can capture without the LED command. Give the user
+       * time to lift before checking for clear frames. */
+      if (is_0c85)
+        {
+          if (self->wait_for_finger_off)
+            fpi_ssm_jump_to_state_delayed (ssm, CAPTURE_BG_REQUEST,
+                                           ELANPRESS_0C85_RELEASE_MS);
+          else
+            fpi_ssm_next_state (ssm);
+          break;
+        }
       elanpress_send_cmd (ssm, dev, cmd_led_on);
       break;
 
@@ -381,15 +394,18 @@ capture_run_state (FpiSsm *ssm, FpDevice *dev)
             {
               self->finger_off_frames = 0;
             }
-          else if (++self->finger_off_frames >= ELANPRESS_FINGER_OFF_FRAMES)
+          else if (++self->finger_off_frames >= (is_0c85 ? ELANPRESS_0C85_CLEAR_FRAMES :
+                                                ELANPRESS_FINGER_OFF_FRAMES))
             {
               fp_dbg ("sensor clear, ready for the next press");
               self->wait_for_finger_off = FALSE;
               self->finger_off_frames = 0;
               fpi_device_report_finger_status (dev, FP_FINGER_STATUS_NEEDED);
             }
+          /* A held finger returns frames much faster than a clear reader.
+           * Avoid a burst of reads if the finger is still present. */
           fpi_ssm_jump_to_state_delayed (ssm, CAPTURE_POLL_REQUEST,
-                                         ELANPRESS_IDLE_POLL_INTERVAL_MS);
+                                         is_0c85 && has_touch ? ELANPRESS_0C85_RELEASE_MS : idle_ms);
           break;
         }
 
@@ -399,7 +415,8 @@ capture_run_state (FpiSsm *ssm, FpDevice *dev)
                                            FP_FINGER_STATUS_NEEDED |
                                            FP_FINGER_STATUS_PRESENT);
 
-          if (!self->settled)
+          /* Use the first touch frame on 0c85 to limit consecutive reads. */
+          if (!self->settled && !is_0c85)
             {
               /* the finger has just landed: let it be repositioned before
                * capturing anything that will be matched */
@@ -444,12 +461,12 @@ capture_run_state (FpiSsm *ssm, FpDevice *dev)
               self->idle_frames = 0;
               self->bg_refresh = TRUE;
               fpi_ssm_jump_to_state_delayed (ssm, CAPTURE_BG_REQUEST,
-                                             ELANPRESS_IDLE_POLL_INTERVAL_MS);
+                                             idle_ms);
               break;
             }
 
           fpi_ssm_jump_to_state_delayed (ssm, CAPTURE_POLL_REQUEST,
-                                         ELANPRESS_IDLE_POLL_INTERVAL_MS);
+                                         idle_ms);
         }
       break;
     }
@@ -535,7 +552,7 @@ elanpress_enroll_touch_done (FpiSsm *ssm, FpDevice *dev, GError *error)
   self->enroll_stage++;
   fpi_device_enroll_progress (dev, self->enroll_stage, NULL, NULL);
 
-  if (self->enroll_stage < ELANPRESS_ENROLL_STAGES)
+  if (self->enroll_stage < fp_device_get_nr_enroll_stages (dev))
     {
       elanpress_capture_touch (self, elanpress_enroll_touch_done);
       return;
@@ -883,6 +900,15 @@ open_complete (FpiSsm *ssm, FpDevice *dev, GError *error)
 }
 
 static void
+elanpress_probe (FpDevice *dev)
+{
+  /* Shorter enrollment limits exposure to 0c85 USB stalls. */
+  if (g_usb_device_get_pid (fpi_device_get_usb_device (dev)) == ELANPRESS_0C85_PID)
+    fpi_device_set_nr_enroll_stages (dev, ELANPRESS_0C85_ENROLL_STAGES);
+  fpi_device_probe_complete (dev, NULL, NULL, NULL);
+}
+
+static void
 elanpress_open (FpDevice *dev)
 {
   FpiDeviceElanPress *self = FPI_DEVICE_ELANPRESS (dev);
@@ -946,6 +972,7 @@ fpi_device_elanpress_class_init (FpiDeviceElanPressClass *klass)
    * tiny capacitive sensor designed to be always-on */
   dev_class->temp_hot_seconds = -1;
 
+  dev_class->probe = elanpress_probe;
   dev_class->open = elanpress_open;
   dev_class->close = elanpress_close;
   dev_class->enroll = elanpress_enroll;
